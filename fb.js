@@ -20,15 +20,29 @@ export const month = ms => { const t = new Date(ms); return t.getFullYear() + '-
 export async function createCouncil(c) {
   await fs.setDoc(d(c.cid), { name: c.k, officer: uid(), phone: String(c.phone).slice(0, 20), grace: c.gr, createdAt: Date.now() });
   await fs.setDoc(d(c.cid, 'okeys', 'k'), { ok: c.ok });
-  joined.add(c.cid + uid());
+  joined.set(c.cid + uid(), Promise.resolve());
 }
 // the officer on another device (new phone, or the iPhone home-screen app with its own storage) joins with his key
-async function ensureOfficer(c) {
-  if (joined.has(c.cid + uid())) return;
-  const ref = d(c.cid, 'officers', uid());
-  const mine = await fs.getDoc(d(c.cid)).then(() => true, () => false);
-  if (!mine) await fs.setDoc(ref, { key: c.ok });
-  joined.add(c.cid + uid());
+// join once per council and device; parallel callers share the same join (a second create would be refused)
+const joined = new Map();
+function once(c, fn) {
+  const k = c.cid + uid();
+  if (!joined.has(k)) joined.set(k, fn().catch(e => { joined.delete(k); throw e; }));
+  return joined.get(k);
+}
+function ensureOfficer(c) {
+  return once(c, async () => {
+    const own = await fs.getDoc(d(c.cid)).then(() => true, () => false);
+    if (!own) await fs.setDoc(d(c.cid, 'officers', uid()), { key: c.ok });
+  });
+}
+function ensureMember(c) {
+  if (!c.id) return ensureOfficer(c);
+  return once(c, async () => {
+    const ref = d(c.cid, 'members', uid());
+    const cur = await fs.getDoc(ref).catch(() => null);
+    if (!cur?.exists()) await fs.setDoc(ref, c.mk ? { role: 'manager', gan: c.id, key: c.mk } : { role: 'teacher', gan: c.id, key: c.tk });
+  });
 }
 export async function addGan(c, g) {
   await ensureOfficer(c);
@@ -36,15 +50,6 @@ export async function addGan(c, g) {
   b.set(d(c.cid, 'gans', g.id), { name: g.n, mgr: g.m, phone: String(g.ph).slice(0, 20), createdAt: Date.now(), active: true });
   b.set(d(c.cid, 'gans', g.id, 'keys', 'k'), { mk: g.mk, tk: g.tk });
   await b.commit();
-}
-const joined = new Set();
-async function ensureMember(c) {
-  if (!c.id) return ensureOfficer(c);
-  if (joined.has(c.cid + uid())) return;
-  const ref = d(c.cid, 'members', uid());
-  const cur = await fs.getDoc(ref).catch(() => null);
-  if (!cur?.exists()) await fs.setDoc(ref, c.mk ? { role: 'manager', gan: c.id, key: c.mk } : { role: 'teacher', gan: c.id, key: c.tk });
-  joined.add(c.cid + uid());
 }
 const n = v => Number.isFinite(+v) ? Math.max(0, Math.round(+v)) : 0;
 export async function writeTrip(c, ev) {
@@ -55,7 +60,6 @@ export async function writeTrip(c, ev) {
   else await fs.updateDoc(ref, { status: 'cancel', at: ev.at });
 }
 const list = async q => (await fs.getDocs(q)).docs.map(x => ({ id: x.id, ...x.data() }));
-// c: a gan config (manager / teacher) or the council (officer)
 export async function recentTrips(c, gid, since) {
   await ensureMember(c);
   return list(fs.query(fs.collection(db, 'councils', c.cid, 'gans', gid, 'trips'), fs.where('start', '>=', since)));

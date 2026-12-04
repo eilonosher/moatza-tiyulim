@@ -671,7 +671,7 @@ function dashScreen() {
       ${cfg.m === 'fb' ? `<div class="only">${I.hist}<span>מוצגות כאן ${KEEP_H} השעות האחרונות. ההיסטוריה נשמרת אצל הקב"ט.</span></div>` : `<div class="only">${I.hist}<span>מוצגות רק <b>${KEEP_H} השעות האחרונות</b>. אין היסטוריה.</span></div>`}
       ${out.length ? `<h2 class="dh2">בטיול עכשיו</h2>${out.map(card).join('')}` : ''}
       ${back.length ? `<h2 class="dh2">חזרו</h2><section class="rl">${back.map(row).join('')}</section>` : ''}
-      <p class="fine">כל דיווח נמחק לבד אחרי ${KEEP_H} שעות. קבוצה שיצאה לפני יותר מ-${KEEP_H} שעות לא תופיע כאן, ואז בודקים בהודעות.</p>
+      <p class="fine">${cfg.m === 'fb' ? `הלוח מציג ${KEEP_H} שעות אחורה. כל הטיולים נשמרים, והקב"ט רואה דוחות לפי חודש.` : `כל דיווח נמחק לבד אחרי ${KEEP_H} שעות. קבוצה שיצאה לפני יותר מ-${KEEP_H} שעות לא תופיע כאן, ואז בודקים בהודעות.`}</p>
       ${cfg.mt ? subscribeCard(cfg.mt, 'ערוץ המנהלת – רק הגן שלך') : ''}
       <footer class="dbf"><span id="upd"></span><button class="link" id="leave">חזרה לאפליקציה</button></footer>
     </div>`;

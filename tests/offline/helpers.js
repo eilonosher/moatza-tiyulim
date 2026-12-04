@@ -66,12 +66,15 @@ async function backFromChat(p) {
 async function launch() { return chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] }); }
 
 // a phone (iPhone 13 or Pixel 7) with its own storage; ntfy faked, WhatsApp/SMS navigations captured
-async function phone(browser, base, ntfy, { device = 'iPhone 13', time } = {}) {
+async function phone(browser, base, ntfy, { device = 'iPhone 13', time, fb = false } = {}) {
   const ctx = await browser.newContext({ ...devices[device], serviceWorkers: 'block', locale: 'he-IL', timezoneId: 'Asia/Jerusalem' });
   await ctx.route(/^https:\/\/ntfy\.sh\//, r => ntfy.handle(r));
   const nav = [];
   await ctx.route(/wa\.me|whatsapp|^sms:|play\.google|apps\.apple/, r => { nav.push(r.request().url()); r.fulfill({ body: 'external', contentType: 'text/html' }); });
-  await ctx.route(/gstatic\.com\/firebasejs/, r => r.abort());
+  // Firebase SDK served from node_modules (same version as the CDN), so even Firebase mode runs offline against the emulators
+  await ctx.route(/gstatic\.com\/firebasejs\//, r => fb
+    ? r.fulfill({ path: path.join(ROOT, 'node_modules', 'firebase', new URL(r.request().url()).pathname.split('/').pop()), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } })
+    : r.abort());
   const p = await ctx.newPage();
   p.nav = nav; p.errors = [];
   p.on('pageerror', e => p.errors.push(String(e)));
@@ -113,7 +116,8 @@ async function managerSetup(p, gan, teachers = ['רותי', 'שירה']) {
 }
 
 async function teacherStart(p, link, { name = 'רותי', dest = 'הגינה', kids = 20, staff = 3 } = {}) {
-  await p.goto(link); await p.waitForSelector('#app > *');
+  await p.goto('about:blank'); await p.goto(link); await p.waitForSelector('#app > *');
+  if (await p.locator('#new').count()) await p.click('#new');
   if (await p.locator('.name').count()) await p.locator('.name', { hasText: name }).first().click();
   await p.waitForSelector('#dest');
   await p.fill('#dest', dest); await p.fill('#kids', String(kids)); await p.fill('#staff', String(staff));

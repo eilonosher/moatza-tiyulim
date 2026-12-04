@@ -114,7 +114,10 @@ test('fewer children came back: immediate alert to manager and officer', async (
   await t.fill('#kidsBack', '9'); await t.click('#back');
   await H.backFromChat(t); await queueEmpty(t);
   const miss = n.alerts().filter(a => /חסרים ילדים/.test(a.body.title));
-  assert.deepEqual(miss.map(a => a.body.topic).sort(), [gan.mt, council.kt].sort());
+  // the page leaves for WhatsApp right away, so a request whose answer it never saw is sent again on return (same sequence_id: replaces, never doubles)
+  assert.deepEqual([...new Set(miss.map(a => a.body.topic))].sort(), [gan.mt, council.kt].sort());
+  assert.ok(miss.length <= 4);
+  assert.equal(new Set(miss.map(a => a.body.sequence_id)).size, 2);
   for (const a of miss) { assert.equal(a.body.delay, undefined); assert.match(a.body.message, /יצאו 10, חזרו 9/); assert.equal(a.body.priority, 5); }
   assert.equal(n.dels().length, 2, 'the late alerts are still cancelled');
   // the officer sees it on the council board and the late board
@@ -202,7 +205,7 @@ test('manager board shows only her gan, the 12-hour note and her alert channel',
   await m.goto(gans[0].link + '&dash'); await m.waitForSelector('.db');
   await m.waitForFunction(() => /ספרייה/.test(document.querySelector('.db').innerText));
   const txt = await m.locator('.db').innerText();
-  assert.doesNotMatch(txt, /זרה|30 ילדים/);
+  assert.doesNotMatch(txt, /(^|\s)זרה(\s|$)|30 ילדים/);
   assert.match(txt, /12 השעות האחרונות/);
   assert.equal(await m.locator(`.sub[data-topic="${gans[0].mt}"]`).count(), 1);
   assert.deepEqual([...o.errors, ...m.errors, ...t.errors], []);
