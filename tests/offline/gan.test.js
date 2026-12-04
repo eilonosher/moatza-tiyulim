@@ -19,6 +19,9 @@ async function world(n, opts = {}) {
 const queueEmpty = p => p.waitForFunction(() => !localStorage.getItem('alertq'), null, { timeout: 40000 });
 const close = (...ps) => Promise.all(ps.map(p => p.context().close()));
 
+// the same topic + sequence_id sent twice (resend after the WhatsApp handoff) is one alert on ntfy
+const uniq = a => [...new Map(a.map(x => [x.body.topic + '/' + x.body.sequence_id, x])).values()];
+
 test('gan link: manager needs her code; officer details prefilled; teacher link has no manager key', async () => {
   const n = new H.FakeNtfy();
   const o = await H.phone(browser, srv.base, n);
@@ -60,7 +63,7 @@ test('trip out: one report on the gan topic; late alerts scheduled for manager a
   assert.equal(data.length, 1);
   assert.equal(data[0].k, 'out'); assert.equal(data[0].kids, 18); assert.equal(data[0].by, 'רותי');
   assert.deepEqual(Object.keys(data[0]).sort(), ['at', 'by', 'dest', 'eta', 'id', 'k', 'kids', 'r', 'staff', 'start', 'v'].sort(), 'only counts, never children names');
-  const mA = n.alerts({ topic: gan.mt }), kA = n.alerts({ topic: council.kt });
+  const mA = uniq(n.alerts({ topic: gan.mt })), kA = uniq(n.alerts({ topic: council.kt }));
   assert.equal(mA.length, 1); assert.equal(kA.length, 1);
   for (const a of [mA[0], kA[0]]) {
     assert.deepEqual(Object.keys(a.body).sort(), ['click', 'delay', 'message', 'priority', 'sequence_id', 'tags', 'title', 'topic']);
@@ -69,8 +72,8 @@ test('trip out: one report on the gan topic; late alerts scheduled for manager a
     assert.match(a.body.sequence_id, /^[A-Za-z0-9_-]+$/);
   }
   assert.notEqual(mA[0].body.sequence_id, kA[0].body.sequence_id);
-  assert.match(mA[0].body.click, /#c=.*&dash/); assert.match(kA[0].body.click, /#officer$/);
-  assert.equal(n.alerts().length, 2, 'no teacher alert unless she turned it on');
+  assert.match(mA[0].body.click, /#dash$/); assert.doesNotMatch(mA[0].body.click, /#c=/, 'no link (and no manager key) in the alert'); assert.match(kA[0].body.click, /#officer$/);
+  assert.equal(uniq(n.alerts()).length, 2, 'no teacher alert unless she turned it on');
   await close(o, m, t);
 });
 
@@ -98,10 +101,10 @@ test('back on time with all children: alerts are cancelled with DELETE, nothing 
   const sids = n.alerts().map(a => a.body.sequence_id);
   await t.fill('#kidsBack', '10'); await t.click('#back');
   await H.backFromChat(t); await queueEmpty(t);
-  const dels = n.dels();
-  assert.deepEqual(dels.map(d => d.sid).sort(), sids.sort());
+  const dels = [...new Map(n.dels().map(d => [d.topic + '/' + d.sid, d])).values()];
+  assert.deepEqual(dels.map(d => d.sid).sort(), [...new Set(sids)].sort());
   assert.deepEqual(dels.map(d => d.topic).sort(), [gan.mt, council.kt].sort());
-  assert.equal(n.alerts().length, 2, 'no new alert');
+  assert.equal(uniq(n.alerts()).length, 2, 'no new alert');
   assert.equal(n.data(gan.t).at(-1).k, 'back');
   await close(o, m, t);
 });

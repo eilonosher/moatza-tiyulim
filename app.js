@@ -71,7 +71,7 @@ function readConfig() {
     try { c = cleanConfig(b64d(raw)); } catch { /* bad link */ }
     if (!c) badLink = true;
     // an older link (e.g. the one an installed app was saved with) must not replace newer settings
-    else if (!cached || c.u >= cached.u) { c = mergeOfficer(cached, c); LS.set('cfg', c); return c; }
+    else if (!cached || c.u >= cached.u || (c.id && c.id !== cached.id)) { c = mergeOfficer(cached, c); LS.set('cfg', c); return c; }
   }
   return cached;
 }
@@ -123,6 +123,11 @@ const KEEP_H = 12;
 const newTopic = () => 'gan' + [...crypto.getRandomValues(new Uint8Array(24))].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 const tripId = t => String(t.start) + '-' + [...String(t.by || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
 function report(k, t, extra = {}) {
+  const cur = cfg;
+  if (t.c?.t && t.c.t !== cfg?.t) cfg = t.c;
+  try { reportTo(k, t, extra); } finally { cfg = cur; }
+}
+function reportTo(k, t, extra) {
   if (!cfg?.t) return;
   const ev = { v: 1, k, id: tripId(t), by: t.by || me() || '', dest: t.dest, kids: t.kids, staff: t.staff, start: t.start, eta: t.eta || null, r: remindAt(t), at: Date.now(), ...extra };
   if (cfg.m !== 'fb') { LS.set('outbox', [...(LS.get('outbox') || []), { tp: cfg.t, g: cfg.gan, ev }].slice(-30)); flush(); }
@@ -511,7 +516,7 @@ function homeScreen() {
       if (d <= Date.now()) { if (Date.now() - d < 12 * 3600000) return toast('שעת החזרה כבר עברה. לתקן או להשאיר ריק'); d.setDate(d.getDate() + 1); }
       eta = d.getTime();
     }
-    const t = { start: Date.now(), dest, kids, staff, eta, by: me() };
+    const t = { start: Date.now(), dest, kids, staff, eta, by: me(), c: cfg };
     LS.set('last', { dest, kids, staff });
     LS.set('trip', t);
     LS.set('showDone', null);
@@ -577,7 +582,7 @@ function tripScreen() {
     if (back > MAX_COUNT) return toast('מספר הילדים גדול מדי');
     const now = Date.now();
     const warn = back !== t.kids ? `\n⚠️ *שימו לב: יצאו ${t.kids} ילדים וחזרו ${back}*` : '';
-    const msg = `✅ *חזרנו מהטיול*\nגן: ${cfg.gan}\nגננת: ${me() || t.by}\nיעד: ${t.dest}\nילדים שחזרו: ${back} מתוך ${t.kids}\nשעת חזרה: ${when(now, t.start)} (משך הטיול: ${dur(now - t.start)})` + warn;
+    const msg = `✅ *חזרנו מהטיול*\nגן: ${(t.c || cfg).gan}\nגננת: ${me() || t.by}\nיעד: ${t.dest}\nילדים שחזרו: ${back} מתוך ${t.kids}\nשעת חזרה: ${when(now, t.start)} (משך הטיול: ${dur(now - t.start)})` + warn;
     LS.set('trip', null);
     LS.set('lastDone', { dest: t.dest, back, kids: t.kids, at: now, took: now - t.start, msg });
     LS.set('showDone', true);

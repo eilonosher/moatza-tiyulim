@@ -46,7 +46,7 @@ function cleanCouncil(c) {
   const gans = (Array.isArray(c.gans) ? c.gans : []).map(g => g && typeof g === 'object' && keyOk(g.id) && topicOk(g.t) && topicOk(g.mt)
     ? { id: g.id, n: strOk(g.n, 60) || 'גן', m: strOk(g.m, 40), ph: strOk(g.ph, 20), t: g.t, mt: g.mt, c: /^\d{4,8}$/.test(g.c || '') ? g.c : '', p: hexOk(g.p), mk: keyOk(g.mk), tk: keyOk(g.tk), u: +g.u || 0 } : null).filter(Boolean).slice(0, 300);
   const fb = cleanFb(c.fb);
-  return { k, who: strOk(c.who, 40), phone: strOk(c.phone, 20), p: c.p, kt: c.kt, gr: graceOk(c.gr), mode: fb && keyOk(c.cid) ? 'fb' : 'ntfy', fb: fb && keyOk(c.cid) ? fb : null, cid: fb ? keyOk(c.cid) : '', ok: fb ? keyOk(c.ok) : '', gans, u: +c.u || 0 };
+  return { k, who: strOk(c.who, 40), phone: strOk(c.phone, 20), p: c.p, kt: c.kt, gr: graceOk(c.gr), mode: fb && keyOk(c.cid) ? 'fb' : 'ntfy', fb: fb && keyOk(c.cid) ? fb : null, cid: fb ? keyOk(c.cid) : '', ok: fb ? keyOk(c.ok) : '', gans, old: (Array.isArray(c.old) ? c.old : []).map(g => g && keyOk(g.id) ? { id: g.id, n: strOk(g.n, 60) || 'גן' } : null).filter(Boolean).slice(0, 300), u: +c.u || 0 };
 }
 const hashK = () => (hashParts().find(x => x.startsWith('k=')) || '').slice(2);
 let council = null;
@@ -135,7 +135,7 @@ const sidOf = (id, who) => (id + '-' + who).replace(/[^A-Za-z0-9_-]/g, '').slice
 function tripAlerts(ev) {
   if (!cfg) return;
   const grace = (cfg.gr ?? GRACE_DEF) * 60000, gan = cfg.gan || 'הגן', tt = topicOk(store.get('tt'));
-  const ganUrl = linkFor(teacherCfg(cfg)), dashUrl = linkFor(cfg) + '&dash', offUrl = appBase() + '#officer';
+  const ganUrl = linkFor(teacherCfg(cfg)), dashUrl = appBase() + '#dash', offUrl = appBase() + '#officer';
   const targets = [
     tt && { tp: tt, who: 't', at: ev.r, click: ganUrl },
     cfg.mt && { tp: cfg.mt, who: 'm', at: ev.r + grace, click: dashUrl },
@@ -341,7 +341,7 @@ function ganStatus(g, now = Date.now()) {
 const liveChip = () => `<span class="live ${live.err ? 'off' : ''}"><i></i>${live.err ? 'אין חיבור' : 'מתעדכן לבד'}</span>`;
 const updLine = () => `<p class="fine upd">${live.err ? 'אין חיבור. מנסה שוב' : live.last ? `עודכן ב-${hhmm(live.last)}` : 'טוען…'}</p>`;
 const onlyNote = () => council.mode === 'fb' ? '' : `<div class="only">${I.hist}<span>מוצגות רק <b>${KEEP_H} השעות האחרונות</b>. אין היסטוריה.</span></div>`;
-const callBtn = ph => phoneOk(normPhone(ph)) ? `<a class="btn soft sm call" href="tel:+${normPhone(ph)}">${I.wa}התקשרות</a>` : '';
+const callBtn = ph => phoneOk(normPhone(ph)) && normPhone(ph) !== normPhone(council?.phone) ? `<a class="btn soft sm call" href="tel:+${normPhone(ph)}">${I.wa}התקשרות</a>` : '';
 
 function councilBoard() {
   const draw = () => {
@@ -435,7 +435,7 @@ function gansScreen() {
     const g = council.gans.find(x => x.id === el.dataset.id);
     el.querySelector('.send').onclick = () => { location.href = 'https://wa.me/?text=' + encodeURIComponent(managerMsg(g)); };
     el.querySelector('.copyL').onclick = () => copyText(managerMsg(g), 'ההודעה למנהלת הועתקה');
-    el.querySelector('.del').onclick = () => { if (confirm(`להסיר את ${g.n} מהלוח? הקישור של הגן ימשיך לעבוד אצלן, אבל לא תראו אותו כאן.`)) { saveCouncil({ ...council, gans: council.gans.filter(x => x.id !== g.id) }); render('officer'); } };
+    el.querySelector('.del').onclick = () => { if (confirm(`להסיר את ${g.n} מהלוח? הקישור של הגן ימשיך לעבוד אצלן, אבל לא תראו אותו כאן.`)) { saveCouncil({ ...council, gans: council.gans.filter(x => x.id !== g.id), old: council.mode === 'fb' ? [...(council.old || []).filter(x => x.id !== g.id), { id: g.id, n: g.n }] : council.old }); render('officer'); } };
   });
   $('#kCopy').onclick = () => copyText(officerLink(), 'הקישור הפרטי הועתק');
   bindTabs();
@@ -474,7 +474,7 @@ function histScreen() {
     </div>${tabBar()}`;
     $('#hm').onchange = e => { histMonth = e.target.value; render('officer'); };
     $('#csv').onclick = () => {
-      const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+      const q = v => '"' + String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
       const head = ['גן', 'גננת', 'יעד', 'יציאה', 'חזרה משוערת', 'חזרה', 'ילדים', 'חזרו', 'אנשי צוות', 'סטטוס', 'איחור'];
       const lines = all.map(t => [t.gan, t.by, t.dest, new Date(t.start).toLocaleString('he-IL'), new Date(t.r).toLocaleString('he-IL'), t.status === 'out' ? '' : new Date(t.at).toLocaleString('he-IL'), t.kids, t.back ?? '', t.staff, { out: 'בחוץ', back: 'חזרו', cancel: 'בוטל' }[t.status], t.late ? 'כן' : ''].map(q).join(','));
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + [head.map(q).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' }));
@@ -483,7 +483,7 @@ function histScreen() {
     bindTabs();
   };
   draw();
-  DATA.firebase(council).then(fb => Promise.all(council.gans.map(async g => ({ g, trips: await fb.monthTrips(council, g.id, histMonth) }))))
+  DATA.firebase(council).then(fb => Promise.all([...council.gans, ...(council.old || []).filter(o => !council.gans.some(g => g.id === o.id))].map(async g => ({ g, trips: await fb.monthTrips(council, g.id, histMonth) }))))
     .then(r => { rows = r.sort((a, b) => b.trips.length - a.trips.length); }, () => { err = true; rows = []; }).then(() => screen === 'officer' && ov === 'hist' && draw());
 }
 

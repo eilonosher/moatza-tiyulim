@@ -41,7 +41,7 @@ test('Firebase mode: council, gans, manager, teacher trips, boards and monthly r
   const t = await fbPhone(n);
   await H.teacherStart(t, tl, { kids: 12, dest: 'חורשה' });
   await t.fill('#kidsBack', '11'); await t.click('#back'); await H.backFromChat(t);
-  await H.teacherStart(t, tl, { kids: 8, dest: 'ספרייה' });
+  await H.teacherStart(t, tl, { kids: 8, dest: '=ספרייה' });
   await t.waitForFunction(() => !(JSON.parse(localStorage.getItem('fbq')) || []).length, null, { timeout: 30000 });
   assert.equal(n.topicMsgs(gans[0].t).length, 0, 'Firebase mode does not use the ntfy data topic');
   assert.ok(n.alerts({ topic: council.kt }).length >= 1, 'late alerts still go through ntfy');
@@ -60,7 +60,7 @@ test('Firebase mode: council, gans, manager, teacher trips, boards and monthly r
   assert.match(await o.locator('.bars').innerText(), /גן רימון/);
   assert.match(await o.locator('.log').innerText(), /חורשה|ספרייה/);
   const dl = o.waitForEvent('download'); await o.click('#csv');
-  const csv = await (await dl).path(); assert.match(require('node:fs').readFileSync(csv, 'utf8'), /גן רימון/);
+  const csv = await (await dl).path(); const text = require('node:fs').readFileSync(csv, 'utf8'); assert.match(text, /גן רימון/); assert.match(text, /"'=ספרייה"/, 'formula-looking text is neutralised'); assert.doesNotMatch(text, /"=/);
   // manager board: only her gan, from Firestore
   await m.goto(gans[0].link + '&dash');
   await m.waitForFunction(() => /ספרייה/.test(document.querySelector('.db')?.innerText || ''), null, { timeout: 20000 });

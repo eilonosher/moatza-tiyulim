@@ -98,7 +98,8 @@ test('council board: totals, one row per gan, late gan first and red, missing ch
   n.inject(a.t, ev({ kids: 12 }));                                   // out, on time
   n.inject(c.t, ev({ kids: 9, by: 'שירה', r: Date.now() - 25 * 60000 })); // late
   const m = ev({ kids: 15 }); n.inject(d.t, m); n.inject(d.t, { ...m, k: 'back', back: 14, at: Date.now() }); // missing child
-  await p.evaluate(() => { ov = 'board'; render('officer'); });
+  // גן ג has its own reports phone; the others send to the officer's own number
+  await p.evaluate(() => { saveCouncil({ ...council, gans: council.gans.map(g => g.n === 'גן ג' ? { ...g, ph: '052-7654321' } : g) }); ov = 'board'; render('officer'); });
   await p.waitForFunction(() => document.querySelectorAll('.grow').length === 4 && !document.querySelector('.bs.wait'));
   const rows = await p.locator('.grow').evaluateAll(els => els.map(e => ({ n: e.querySelector('b').textContent, cls: e.className, t: e.innerText })));
   assert.equal(rows[0].n, 'גן ג'); assert.match(rows[0].cls, /lvl3/); assert.match(rows[0].t, /מאחרת/);
@@ -120,7 +121,9 @@ test('council board: totals, one row per gan, late gan first and red, missing ch
   await p.waitForSelector('#toAll');
   assert.match(await p.locator('.db').innerText(), /שירה/);
   assert.match(await p.locator('.bs.red').innerText(), /קבוצה מאחרת/);
-  assert.ok(await p.locator('a.call[href^="tel:+972"]').count(), 'call the manager');
+  assert.equal(await p.locator('a.call[href="tel:+972527654321"]').count(), 1, 'call the manager');
+  await p.evaluate(id => { ov = 'gan:' + id; render('officer'); }, b.id); await p.waitForSelector('#toAll');
+  assert.equal(await p.locator('a.call').count(), 0, 'no button that dials the officer himself');
   await p.click('#toAll'); await p.waitForSelector('.grow');
   // late / missing board
   await p.click('[data-tab=late]');

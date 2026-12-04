@@ -26,7 +26,7 @@ export async function createCouncil(c) {
 // join once per council and device; parallel callers share the same join (a second create would be refused)
 const joined = new Map();
 function once(c, fn) {
-  const k = c.cid + uid();
+  const k = c.cid + uid() + (c.id || '');
   if (!joined.has(k)) joined.set(k, fn().catch(e => { joined.delete(k); throw e; }));
   return joined.get(k);
 }
@@ -41,7 +41,11 @@ function ensureMember(c) {
   return once(c, async () => {
     const ref = d(c.cid, 'members', uid());
     const cur = await fs.getDoc(ref).catch(() => null);
-    if (!cur?.exists()) await fs.setDoc(ref, c.mk ? { role: 'manager', gan: c.id, key: c.mk } : { role: 'teacher', gan: c.id, key: c.tk });
+    const want = c.mk ? { role: 'manager', gan: c.id, key: c.mk } : { role: 'teacher', gan: c.id, key: c.tk };
+    const has = cur?.exists() && cur.data();
+    if (has && has.gan === want.gan && has.role === want.role && has.key === want.key) return;
+    if (has) await fs.deleteDoc(ref);
+    await fs.setDoc(ref, want);
   });
 }
 export async function addGan(c, g) {
@@ -62,7 +66,9 @@ export async function writeTrip(c, ev) {
 const list = async q => (await fs.getDocs(q)).docs.map(x => ({ id: x.id, ...x.data() }));
 export async function recentTrips(c, gid, since) {
   await ensureMember(c);
-  return list(fs.query(fs.collection(db, 'councils', c.cid, 'gans', gid, 'trips'), fs.where('start', '>=', since)));
+  const col = fs.collection(db, 'councils', c.cid, 'gans', gid, 'trips');
+  const [a, b] = await Promise.all([list(fs.query(col, fs.where('start', '>=', since))), list(fs.query(col, fs.where('status', '==', 'out')))]);
+  return [...new Map([...a, ...b].map(t => [t.id, t])).values()];
 }
 export async function monthTrips(c, gid, m) {
   await ensureMember(c);
