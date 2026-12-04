@@ -54,3 +54,4 @@ repo PR, test results, phone screenshots (officer setup, council board, manager 
 - Deliverables add: silent guide video MP4 (no narration, no guide-video MCP), Hebrew on-screen captions, phone-framed, officer flow (setup, add gans, send links, dashboards, late alert) via Playwright recordVideo + ffmpeg. One-page Hebrew pitch (self-contained HTML/PDF with real screenshots: problem, 3 steps, what officer sees, privacy, cost/no maintenance).
 - Everything tested; nothing live.
 - child a3ac7b9413d64b11a9b31ccd37c5e126: firestore.rules + tests/rules on branch devin/firestore-rules (PR base devin/council-app)
+- ntfy measurement report saved: docs/ntfy-capacity.md (DELETE preflight OPTIONS costs a request; POST text/plain no preflight)

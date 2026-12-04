@@ -239,7 +239,8 @@ function officerScreen() {
   if (!council) return newCouncilScreen();
   if (!officerOk()) return officerLock();
   if (ov.startsWith('gan:')) return ganBoardScreen(ov.slice(4));
-  ({ board: councilBoard, late: lateBoard, gans: gansScreen, alerts: alertsScreen, hist: histScreen })[ov]?.() ?? councilBoard();
+  const fn = { board: councilBoard, late: lateBoard, gans: gansScreen, alerts: alertsScreen, hist: council.mode === 'fb' ? histScreen : null }[ov];
+  if (fn) fn(); else { ov = 'board'; councilBoard(); }
 }
 function welcomeScreen() {
   app.innerHTML = `${hero({ kind: 'setup', sub: 'דיווח טיולים לכל גני המועצה', body: '<h1>ברוכים הבאים</h1><p>כל קבוצה שיוצאת מהגן – ידועה. כל איחור – מתריע.</p>' })}
