@@ -25,7 +25,7 @@ function parseFbConfig(txt) {
 
 // ---------- gan settings that come from the officer (kept inside the gan link) ----------
 function ganExtra(c) {
-  const x = { id: keyOk(c.id), mgr: strOk(c.mgr, 40), kn: strOk(c.kn, 60), mt: topicOk(c.mt), kt: topicOk(c.kt), kp: hexOk(c.kp), gr: graceOk(c.gr), o: c.o ? 1 : 0, pm: c.pm ? 1 : 0 };
+  const x = { id: keyOk(c.id), mgr: strOk(c.mgr, 40), kn: strOk(c.kn, 60), mt: topicOk(c.mt), kt: topicOk(c.kt), gr: graceOk(c.gr), o: c.o ? 1 : 0, pm: c.pm ? 1 : 0 };
   const fb = cleanFb(c.fb);
   if (fb && keyOk(c.cid)) Object.assign(x, { m: 'fb', fb, cid: keyOk(c.cid), mk: keyOk(c.mk), tk: keyOk(c.tk) });
   return x;
@@ -46,7 +46,7 @@ function cleanCouncil(c) {
   const gans = (Array.isArray(c.gans) ? c.gans : []).map(g => g && typeof g === 'object' && keyOk(g.id) && topicOk(g.t) && topicOk(g.mt)
     ? { id: g.id, n: strOk(g.n, 60) || 'גן', m: strOk(g.m, 40), ph: strOk(g.ph, 20), t: g.t, mt: g.mt, c: /^\d{4,8}$/.test(g.c || '') ? g.c : '', p: hexOk(g.p), mk: keyOk(g.mk), tk: keyOk(g.tk), u: +g.u || 0 } : null).filter(Boolean).slice(0, 300);
   const fb = cleanFb(c.fb);
-  return { k, who: strOk(c.who, 40), phone: strOk(c.phone, 20), p: c.p, kt: c.kt, gr: graceOk(c.gr), mode: fb && keyOk(c.cid) ? 'fb' : 'ntfy', fb: fb && keyOk(c.cid) ? fb : null, cid: fb ? keyOk(c.cid) : '', gans, u: +c.u || 0 };
+  return { k, who: strOk(c.who, 40), phone: strOk(c.phone, 20), p: c.p, kt: c.kt, gr: graceOk(c.gr), mode: fb && keyOk(c.cid) ? 'fb' : 'ntfy', fb: fb && keyOk(c.cid) ? fb : null, cid: fb ? keyOk(c.cid) : '', ok: fb ? keyOk(c.ok) : '', gans, u: +c.u || 0 };
 }
 const hashK = () => (hashParts().find(x => x.startsWith('k=')) || '').slice(2);
 let council = null;
@@ -67,7 +67,7 @@ const officerOk = () => { try { if (sessionStorage.getItem('kadm') === council?.
 const officerArea = () => hashParts().some(x => x === 'officer' || x.startsWith('k=')) || (!hashCfg() && store.get('area') === 'k');
 
 function ganCfgFor(g) {
-  const c = { gan: g.n, mgr: g.m, phone: g.ph || council.phone, remind: 120, teachers: [], ch: '', t: g.t, mt: g.mt, kt: council.kt, kn: council.k, gr: council.gr, id: g.id, p: g.p, kp: council.p, o: 1, u: g.u };
+  const c = { gan: g.n, mgr: g.m, phone: g.ph || council.phone, remind: 120, teachers: [], ch: '', t: g.t, mt: g.mt, kt: council.kt, kn: council.k, gr: council.gr, id: g.id, p: g.p, o: 1, u: g.u };
   if (council.mode === 'fb') Object.assign(c, { fb: council.fb, cid: council.cid, mk: g.mk, tk: g.tk });
   return c;
 }
@@ -180,7 +180,7 @@ const DATA = {
     const res = new Map();
     if (c.m === 'fb' || c.mode === 'fb') {
       const fb = await DATA.firebase(c);
-      await Promise.all(gans.map(async g => res.set(g.id, boardState((await fb.recentTrips(c.cid, g.id, Date.now() - KEEP_H * 3600000, c.id ? c : null)).map(fb.asLine)))));
+      await Promise.all(gans.map(async g => res.set(g.id, boardState((await fb.recentTrips(c, g.id, Date.now() - KEEP_H * 3600000)).map(fb.asLine)))));
       return res;
     }
     const lines = await DATA.ntfyLines(gans.map(g => g.t));
@@ -293,7 +293,7 @@ function newCouncilScreen() {
     const fbMode = $('[name=mode]:checked').value === 'fb', fb = fbMode ? parseFbConfig($('#fbCfg').value) : null;
     if (fbMode && !fb) return toast('חסרות הגדרות Firebase (apiKey ו-projectId)');
     let p; try { p = await pinHash(pin); } catch { return toast('הדפדפן הזה לא תומך בקוד'); }
-    const c = { k, who, phone: $('#kPhone').value.trim(), p, kt: 'mzk' + rnd(), gr: +$('#kGrace').value, fb, cid: fb ? rnd(20) : '', gans: [] };
+    const c = { k, who, phone: $('#kPhone').value.trim(), p, kt: 'mzk' + rnd(), gr: +$('#kGrace').value, fb, cid: fb ? rnd(20) : '', ok: fb ? rnd(28) : '', gans: [] };
     if (fb) { try { await (await DATA.firebase(c)).createCouncil(c); } catch { return toast('לא הצלחתי להתחבר ל-Firebase. לבדוק את ההגדרות'); } }
     saveCouncil(cleanCouncil(c));
     try { sessionStorage.setItem('kadm', p); } catch { /* blocked */ } LS.set('kKey', p);
@@ -476,7 +476,7 @@ function histScreen() {
     bindTabs();
   };
   draw();
-  DATA.firebase(council).then(fb => Promise.all(council.gans.map(async g => ({ g, trips: await fb.monthTrips(council.cid, g.id, histMonth) }))))
+  DATA.firebase(council).then(fb => Promise.all(council.gans.map(async g => ({ g, trips: await fb.monthTrips(council, g.id, histMonth) }))))
     .then(r => { rows = r.sort((a, b) => b.trips.length - a.trips.length); }, () => { err = true; rows = []; }).then(() => screen === 'officer' && ov === 'hist' && draw());
 }
 

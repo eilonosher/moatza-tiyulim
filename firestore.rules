@@ -13,8 +13,11 @@ service cloud.firestore {
     function memberDoc(cid) { return /databases/$(database)/documents/councils/$(cid)/members/$(me()); }
     function keysDoc(cid, gid) { return /databases/$(database)/documents/councils/$(cid)/gans/$(gid)/keys/k; }
 
+    // the officer's first device, or another device of his that joined with the officer key (backup link / iPhone home screen)
     function isOfficer(cid) {
-      return signedIn() && exists(councilDoc(cid)) && get(councilDoc(cid)).data.officer == me();
+      return signedIn() && exists(councilDoc(cid))
+        && (get(councilDoc(cid)).data.officer == me()
+            || exists(/databases/$(database)/documents/councils/$(cid)/officers/$(me())));
     }
     function isMemberOf(cid, gid) {
       return signedIn() && exists(memberDoc(cid)) && get(memberDoc(cid)).data.gan == gid;
@@ -38,13 +41,35 @@ service cloud.firestore {
     }
 
     match /councils/{cid} {
-      allow read: if signedIn() && resource.data.officer == me();
+      allow get: if isOfficer(cid);
+      allow list: if signedIn() && resource.data.officer == me();
       allow create: if signedIn() && id(cid) && validCouncil(request.resource.data)
         && request.resource.data.officer == me();
-      allow update: if signedIn() && resource.data.officer == me()
+      allow update: if isOfficer(cid)
         && request.resource.data.officer == resource.data.officer
         && validCouncil(request.resource.data);
       allow delete: if false;
+
+      // ---------- officer key (secret, in the officer's private link only) ----------
+      match /okeys/{kid} {
+        allow read: if kid == 'k' && isOfficer(cid);
+        allow create, update: if kid == 'k' && isOfficer(cid)
+          && request.resource.data.keys().hasOnly(['ok']) && request.resource.data.keys().hasAll(['ok'])
+          && str(request.resource.data.ok, 20, 200);
+        allow delete: if false;
+      }
+      // ---------- more devices of the officer ----------
+      match /officers/{uid} {
+        allow get: if signedIn() && (uid == me() || isOfficer(cid));
+        allow list: if isOfficer(cid);
+        allow create: if signedIn() && uid == me()
+          && request.resource.data.keys().hasOnly(['key']) && request.resource.data.keys().hasAll(['key'])
+          && str(request.resource.data.key, 20, 200)
+          && exists(/databases/$(database)/documents/councils/$(cid)/okeys/k)
+          && request.resource.data.key == get(/databases/$(database)/documents/councils/$(cid)/okeys/k).data.ok;
+        allow update: if false;
+        allow delete: if isOfficer(cid);
+      }
 
       // ---------- members ----------
       match /members/{uid} {

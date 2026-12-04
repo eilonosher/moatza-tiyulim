@@ -283,7 +283,7 @@ function render(force) {
 }
 
 const REMIND = [[60, 'שעה'], [90, 'שעה וחצי'], [120, 'שעתיים'], [180, '3 שעות'], [240, '4 שעות']];
-const dashOk = () => session.get() || [cfg?.p || DEFAULT_PIN, cfg?.kp].includes(LS.get('dashKey'));
+const dashOk = () => session.get() || LS.get('dashKey') === (cfg?.p || DEFAULT_PIN);
 function lockScreen(pasteCard, target = 'setup') {
   app.innerHTML = `
     ${hero({ kind: 'setup', sub: target === 'dash' ? 'לוח מנהלת' : 'הגדרות המעון', body: `<h1>כניסת מנהלת</h1><p>${target === 'dash' ? 'הלוח' : 'ההגדרות'} פתוחים רק למי שיש לה את קוד המנהלת.</p>` })}
@@ -300,7 +300,7 @@ function lockScreen(pasteCard, target = 'setup') {
     const v = $('#pin').value.trim();
     if (!v) return toast('מה הקוד?');
     let h = ''; try { h = await pinHash(v); } catch { return toast('הדפדפן הזה לא תומך בבדיקת הקוד'); }
-    if (h !== (cfg?.p || DEFAULT_PIN) && h !== cfg?.kp) { $('#pin').value = ''; return toast('הקוד לא נכון'); }
+    if (h !== (cfg?.p || DEFAULT_PIN)) { $('#pin').value = ''; return toast('הקוד לא נכון'); }
     session.set(); LS.set('dashKey', h); render(target);
   };
   $('#unlock').onclick = go;

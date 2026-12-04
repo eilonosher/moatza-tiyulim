@@ -11,6 +11,8 @@ const PROJECT = 'demo-moatza';
 const NOW = Date.UTC(2026, 11, 4, 9, 0, 0);
 const MONTH = '2026-12';
 
+const OKEY = 'okey1-' + 'o'.repeat(26);
+const OKEY2 = 'okey2-' + 'p'.repeat(26);
 const KEYS = {
   gA: { mk: 'mkA-' + 'a'.repeat(28), tk: 'tkA-' + 'a'.repeat(28) },
   gB: { mk: 'mkB-' + 'b'.repeat(28), tk: 'tkB-' + 'b'.repeat(28) },
@@ -59,6 +61,8 @@ async function seed() {
       await w(`councils/${cid}/gans/${gid}`, gan({ name: 'גן ' + gid }));
       await w(`councils/${cid}/gans/${gid}/keys/k`, KEYS[gid]);
     }
+    await w('councils/c1/okeys/k', { ok: OKEY });
+    await w('councils/c2/okeys/k', { ok: OKEY2 });
     await w('councils/c1/members/mgrA', { role: 'manager', gan: 'gA', key: KEYS.gA.mk });
     await w('councils/c1/members/tchA', { role: 'teacher', gan: 'gA', key: KEYS.gA.tk });
     await w('councils/c1/members/tchA2', { role: 'teacher', gan: 'gA', key: KEYS.gA.tk });
@@ -96,4 +100,4 @@ async function matrix(allowed, fn, users = USERS) {
 const ok = (p) => assertSucceeds(p);
 const no = (p) => assertFails(p);
 
-module.exports = { setup, teardown, seed, db, matrix, ok, no, council, gan, trip, KEYS, USERS, NOW, MONTH };
+module.exports = { setup, teardown, seed, db, matrix, ok, no, council, gan, trip, KEYS, OKEY, OKEY2, USERS, NOW, MONTH };

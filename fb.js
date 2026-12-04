@@ -19,8 +19,19 @@ const d = (...p) => fs.doc(db, 'councils', ...p);
 export const month = ms => { const t = new Date(ms); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); };
 export async function createCouncil(c) {
   await fs.setDoc(d(c.cid), { name: c.k, officer: uid(), phone: String(c.phone).slice(0, 20), grace: c.gr, createdAt: Date.now() });
+  await fs.setDoc(d(c.cid, 'okeys', 'k'), { ok: c.ok });
+  joined.add(c.cid + uid());
+}
+// the officer on another device (new phone, or the iPhone home-screen app with its own storage) joins with his key
+async function ensureOfficer(c) {
+  if (joined.has(c.cid + uid())) return;
+  const ref = d(c.cid, 'officers', uid());
+  const mine = await fs.getDoc(d(c.cid)).then(() => true, () => false);
+  if (!mine) await fs.setDoc(ref, { key: c.ok });
+  joined.add(c.cid + uid());
 }
 export async function addGan(c, g) {
+  await ensureOfficer(c);
   const b = fs.writeBatch(db);
   b.set(d(c.cid, 'gans', g.id), { name: g.n, mgr: g.m, phone: String(g.ph).slice(0, 20), createdAt: Date.now(), active: true });
   b.set(d(c.cid, 'gans', g.id, 'keys', 'k'), { mk: g.mk, tk: g.tk });
@@ -28,7 +39,8 @@ export async function addGan(c, g) {
 }
 const joined = new Set();
 async function ensureMember(c) {
-  if (!c.id || joined.has(c.cid + uid())) return;
+  if (!c.id) return ensureOfficer(c);
+  if (joined.has(c.cid + uid())) return;
   const ref = d(c.cid, 'members', uid());
   const cur = await fs.getDoc(ref).catch(() => null);
   if (!cur?.exists()) await fs.setDoc(ref, c.mk ? { role: 'manager', gan: c.id, key: c.mk } : { role: 'teacher', gan: c.id, key: c.tk });
@@ -43,11 +55,13 @@ export async function writeTrip(c, ev) {
   else await fs.updateDoc(ref, { status: 'cancel', at: ev.at });
 }
 const list = async q => (await fs.getDocs(q)).docs.map(x => ({ id: x.id, ...x.data() }));
-export async function recentTrips(cid, gid, since, c) {
-  if (c) await ensureMember(c);
-  return list(fs.query(fs.collection(db, 'councils', cid, 'gans', gid, 'trips'), fs.where('start', '>=', since)));
+// c: a gan config (manager / teacher) or the council (officer)
+export async function recentTrips(c, gid, since) {
+  await ensureMember(c);
+  return list(fs.query(fs.collection(db, 'councils', c.cid, 'gans', gid, 'trips'), fs.where('start', '>=', since)));
 }
-export async function monthTrips(cid, gid, m) {
-  return list(fs.query(fs.collection(db, 'councils', cid, 'gans', gid, 'trips'), fs.where('month', '==', m)));
+export async function monthTrips(c, gid, m) {
+  await ensureMember(c);
+  return list(fs.query(fs.collection(db, 'councils', c.cid, 'gans', gid, 'trips'), fs.where('month', '==', m)));
 }
 export const asLine = t => JSON.stringify({ event: 'message', time: Math.floor(t.at / 1000), message: JSON.stringify({ v: 1, k: t.status, id: t.id, by: t.by, dest: t.dest, kids: t.kids, staff: t.staff, start: t.start, eta: t.eta, r: t.r, at: t.at, back: t.back }) });
