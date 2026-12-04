@@ -98,6 +98,14 @@ function alertDel(tp, sid) {
   if (i >= 0) q[i] = item; else q.push(item);
   LS.set(ALERT_Q, q.slice(-120)); alertFlush();
 }
+// all waiting alerts go out together (keepalive), so they still leave when the app opens WhatsApp right after
+const keep = (u, o) => fetch(u, { ...o, keepalive: true }).catch(() => fetch(u, o));
+function alertSend(item) {
+  if (item.op === 'del') return keep(NTFY + item.tp + '/' + item.sid, { method: 'DELETE' }).then(r => r.ok || r.status === 404, () => false);
+  const m = item.msg, body = { topic: item.tp, sequence_id: item.sid, title: m.title, message: m.message, click: m.click, priority: m.priority || 4, tags: m.tags || [] };
+  if (m.at && m.at > Date.now() + 15000) body.delay = String(Math.round(m.at / 1000));
+  return keep(NTFY, { method: 'POST', body: JSON.stringify(body) }).then(r => r.ok, () => false);
+}
 async function alertFlush() {
   if (alertFlush.busy) return;
   alertFlush.busy = true; clearTimeout(alertFlush.t);
@@ -106,21 +114,17 @@ async function alertFlush() {
       const q = (LS.get(ALERT_Q) || []).filter(x => x && x.exp > Date.now());
       LS.set(ALERT_Q, q.length ? q : null);
       if (!q.length) break;
-      const item = q.find(x => !x.tried || Date.now() - x.tried >= ALERT_RECHECK);
-      if (!item) { alertFlush.t = setTimeout(alertFlush, Math.max(...q.map(x => ALERT_RECHECK - (Date.now() - x.tried))) + 200); break; }
-      const me = x => x.tp === item.tp && x.sid === item.sid;
-      LS.set(ALERT_Q, q.map(x => me(x) ? { ...x, tried: Date.now() } : x));
-      let ok;
-      if (item.op === 'del') ok = await fetch(NTFY + item.tp + '/' + item.sid, { method: 'DELETE', keepalive: true }).then(r => r.ok || r.status === 404, () => false);
-      else {
-        const m = item.msg, body = { topic: item.tp, sequence_id: item.sid, title: m.title, message: m.message, click: m.click, priority: m.priority || 4, tags: m.tags || [] };
-        if (m.at && m.at > Date.now() + 15000) body.delay = String(Math.round(m.at / 1000));
-        ok = await fetch(NTFY, { method: 'POST', body: JSON.stringify(body), keepalive: true }).then(r => r.ok, () => false);
-      }
-      if (!ok) { alertFlush.t = setTimeout(alertFlush, ALERT_RECHECK + 200); break; }
+      const ready = q.filter(x => !x.tried || Date.now() - x.tried >= ALERT_RECHECK);
+      if (!ready.length) { alertFlush.t = setTimeout(alertFlush, Math.max(0, Math.min(...q.map(x => ALERT_RECHECK - (Date.now() - x.tried)))) + 200); break; }
+      const same = (a, b) => a.tp === b.tp && a.sid === b.sid, now0 = Date.now();
+      LS.set(ALERT_Q, q.map(x => ready.some(r => same(r, x)) ? { ...x, tried: now0 } : x));
+      const ok = await Promise.all(ready.map(alertSend));
       // done, unless it changed while the request was out: then send the newer state now (the earlier request has finished)
-      const now = LS.get(ALERT_Q) || [];
-      LS.set(ALERT_Q, now.flatMap(x => !me(x) ? [x] : x.n === item.n ? [] : [{ ...x, tried: 0, ever: 1 }]));
+      LS.set(ALERT_Q, (LS.get(ALERT_Q) || []).flatMap(x => {
+        const i = ready.findIndex(r => same(r, x));
+        if (i < 0 || !ok[i]) return [x];
+        return x.n === ready[i].n ? [] : [{ ...x, tried: 0, ever: 1 }];
+      }));
     }
   } finally { alertFlush.busy = false; }
 }
@@ -235,6 +239,7 @@ function bindTabs() { app.querySelectorAll('[data-tab]').forEach(b => b.onclick 
 
 function officerScreen() {
   store.set('area', 'k');
+  startLive.gen = (startLive.gen || 0) + 1; clearTimeout(render.poll); clearInterval(render.tick);
   if (hashK()) try { history.replaceState(null, '', location.pathname + '#officer'); } catch { /* ignore */ }
   if (!council) return newCouncilScreen();
   if (!officerOk()) return officerLock();
@@ -319,11 +324,13 @@ async function loadLive(after) {
   try { live.st = await DATA.states(council.gans, council); live.err = false; live.last = Date.now(); } catch { live.err = true; }
   after?.();
 }
+// a screen's live updates stop as soon as another screen (or the lock) is shown
 function startLive(draw) {
-  draw(); loadLive(() => screen === 'officer' && redraw(draw));
-  const loop = () => { render.poll = setTimeout(() => { if (!document.hidden) loadLive(() => screen === 'officer' && redraw(draw)); loop(); }, DATA.poll); };
+  const gen = startLive.gen, mine = () => gen === startLive.gen && screen === 'officer' && officerOk();
+  draw(); loadLive(() => mine() && redraw(draw));
+  const loop = () => { render.poll = setTimeout(() => { if (!mine()) return; if (!document.hidden) loadLive(() => mine() && redraw(draw)); loop(); }, DATA.poll); };
   clearTimeout(render.poll); loop();
-  render.tick = setInterval(() => { if (!document.hidden) redraw(draw); }, 30000);
+  render.tick = setInterval(() => { if (mine() && !document.hidden) redraw(draw); }, 30000);
 }
 const redraw = draw => { const y = scrollY; draw(); scrollTo(0, y); };
 function ganStatus(g, now = Date.now()) {

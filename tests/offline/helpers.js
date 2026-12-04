@@ -85,7 +85,8 @@ async function phone(browser, base, ntfy, { device = 'iPhone 13', time } = {}) {
 // officer creates a council with gans; returns {council, gans:[{n, link, code}]}
 async function makeCouncil(p, { name = 'מועצה אזורית בדיקה', gans = ['גן רימון', 'גן תאנה'], pin = '2468' } = {}) {
   await p.open('');
-  await p.click('#asOfficer');
+  if (await p.locator('#asOfficer').count()) await p.click('#asOfficer');
+  await p.waitForSelector('#kName');
   await p.fill('#kName', name); await p.fill('#kWho', 'דני הקב"ט'); await p.fill('#kPhone', '050-1234567');
   await p.fill('#kPin', pin); await p.fill('#kPin2', pin);
   await p.click('#kCreate');
