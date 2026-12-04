@@ -72,7 +72,9 @@ test('trip out: one report on the gan topic; late alerts scheduled for manager a
     assert.match(a.body.sequence_id, /^[A-Za-z0-9_-]+$/);
   }
   assert.notEqual(mA[0].body.sequence_id, kA[0].body.sequence_id);
-  assert.match(mA[0].body.click, /#dash$/); assert.doesNotMatch(mA[0].body.click, /#c=/, 'no link (and no manager key) in the alert'); assert.match(kA[0].body.click, /#officer$/);
+  assert.match(mA[0].body.click, /#c=.*&dash$/);
+  const opened = JSON.parse(Buffer.from(mA[0].body.click.split('#c=')[1].split('&')[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+  assert.equal(opened.id, gan.id); assert.ok(!('mk' in opened), 'no manager key in the alert'); assert.match(kA[0].body.click, /#officer$/);
   assert.equal(uniq(n.alerts()).length, 2, 'no teacher alert unless she turned it on');
   await close(o, m, t);
 });

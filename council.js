@@ -135,7 +135,7 @@ const sidOf = (id, who) => (id + '-' + who).replace(/[^A-Za-z0-9_-]/g, '').slice
 function tripAlerts(ev) {
   if (!cfg) return;
   const grace = (cfg.gr ?? GRACE_DEF) * 60000, gan = cfg.gan || 'הגן', tt = topicOk(store.get('tt'));
-  const ganUrl = linkFor(teacherCfg(cfg)), dashUrl = appBase() + '#dash', offUrl = appBase() + '#officer';
+  const ganUrl = linkFor(teacherCfg(cfg)), dashUrl = linkFor(teacherCfg(cfg)) + '&dash', offUrl = appBase() + '#officer';
   const targets = [
     tt && { tp: tt, who: 't', at: ev.r, click: ganUrl },
     cfg.mt && { tp: cfg.mt, who: 'm', at: ev.r + grace, click: dashUrl },

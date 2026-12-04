@@ -62,7 +62,7 @@ const hashCfg = () => (hashParts().find(x => x.startsWith('c=')) || '').slice(2)
 const wantsSetup = () => hashParts().includes('setup');
 const wantsDash = () => hashParts().includes('dash');
 let badLink = false;
-function readConfig() {
+function readConfig(sync) {
   const cached = cleanConfig(LS.get('cfg'));
   const raw = hashCfg();
   badLink = false;
@@ -70,8 +70,15 @@ function readConfig() {
     let c = null;
     try { c = cleanConfig(b64d(raw)); } catch { /* bad link */ }
     if (!c) badLink = true;
+    // another tab saved a different gan: keep this tab's gan without writing, so two tabs don't fight
+    else if (sync && cached && c.id !== cached.id) return c;
     // an older link (e.g. the one an installed app was saved with) must not replace newer settings
-    else if (!cached || c.u >= cached.u || (c.id && c.id !== cached.id)) { c = mergeOfficer(cached, c); LS.set('cfg', c); return c; }
+    else if (!cached || c.u >= cached.u || (c.id && c.id !== cached.id)) {
+      c = mergeOfficer(cached, c);
+      // the manager opening her teachers' link (e.g. from an alert) keeps her manager key
+      if (cached && c.id === cached.id && c.cid === cached.cid && cached.mk && !c.mk) c = { ...c, mk: cached.mk };
+      LS.set('cfg', c); return c;
+    }
   }
   return cached;
 }
@@ -702,7 +709,7 @@ function dashScreen() {
 
 window.addEventListener('hashchange', () => { cfg = readConfig(); council = readCouncil(); if (badLink && cfg) toast('הקישור לא שלם. נשארות ההגדרות הקודמות'); render(); });
 // another tab, or coming back from WhatsApp / the background: show what is really saved now
-const resync = () => { if (screen === 'setup' && !wantsSetup() && cfg) return; if (screen === 'officer') { council = readCouncil(); return; } const c = readConfig(); if (c) cfg = c; if (route() !== screen) render(); };
+const resync = () => { if (screen === 'setup' && !wantsSetup() && cfg) return; if (screen === 'officer') { council = readCouncil(); return; } const c = readConfig(true); if (c) cfg = c; if (route() !== screen) render(); };
 window.addEventListener('storage', e => { if (!e.key || ['trip', 'me', 'cfg', 'showDone', 'extraTeachers', 'council'].includes(e.key)) resync(); });
 window.addEventListener('pageshow', e => { if (e.persisted) resync(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { resync(); flush(); if (screen === 'dash') dashScreen.load?.(); } });

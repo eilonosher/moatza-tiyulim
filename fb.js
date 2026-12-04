@@ -67,7 +67,7 @@ const list = async q => (await fs.getDocs(q)).docs.map(x => ({ id: x.id, ...x.da
 export async function recentTrips(c, gid, since) {
   await ensureMember(c);
   const col = fs.collection(db, 'councils', c.cid, 'gans', gid, 'trips');
-  const [a, b] = await Promise.all([list(fs.query(col, fs.where('start', '>=', since))), list(fs.query(col, fs.where('status', '==', 'out')))]);
+  const [a, b] = await Promise.all([list(fs.query(col, fs.where('at', '>=', since))), list(fs.query(col, fs.where('status', '==', 'out')))]);
   return [...new Map([...a, ...b].map(t => [t.id, t])).values()];
 }
 export async function monthTrips(c, gid, m) {
