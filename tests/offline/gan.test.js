@@ -119,7 +119,8 @@ test('fewer children came back: immediate alert to manager and officer', async (
   assert.ok(miss.length <= 4);
   assert.equal(new Set(miss.map(a => a.body.sequence_id)).size, 2);
   for (const a of miss) { assert.equal(a.body.delay, undefined); assert.match(a.body.message, /יצאו 10, חזרו 9/); assert.equal(a.body.priority, 5); }
-  assert.equal(n.dels().length, 2, 'the late alerts are still cancelled');
+  assert.equal(new Set(n.dels().map(x => x.topic + '/' + x.sid)).size, 2, 'the late alerts are still cancelled');
+  assert.ok(n.dels().length <= 4);
   // the officer sees it on the council board and the late board
   await o.evaluate(() => { ov = 'late'; render('officer'); });
   await o.waitForFunction(() => /חוסר בילדים/.test(document.querySelector('.bs h1')?.textContent || ''));

@@ -161,7 +161,7 @@ function tripAlerts(ev) {
 
 // ---------- data layer: ntfy (last 12 hours) or Firebase (with history) ----------
 const DATA = {
-  poll: 20000,
+  poll: 30000,
   // topic -> raw ntfy lines, many gans in one request
   async ntfyLines(topics) {
     const out = new Map(topics.map(t => [t, []]));
@@ -169,7 +169,7 @@ const DATA = {
       const r = await fetch(NTFY + topics.slice(i, i + 40).join(',') + '/json?poll=1&since=' + KEEP_H + 'h', { cache: 'no-store' });
       if (r.status === 429) { DATA.poll = Math.min(DATA.poll * 2, 120000); throw 0; }
       if (!r.ok) throw 0;
-      DATA.poll = 20000;
+      DATA.poll = 30000;
       for (const l of (await r.text()).split('\n')) { try { const m = JSON.parse(l); out.get(m.topic)?.push(l); } catch { /* skip */ } }
     }
     return out;

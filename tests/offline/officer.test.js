@@ -146,7 +146,7 @@ test('council board: all calm, empty council, relay down, rate limited', async (
   await p.waitForFunction(() => /אין חיבור/.test(document.querySelector('.live')?.textContent || ''));
   n.down = false; n.status = 429;
   await p.evaluate(() => { render('officer'); });
-  await p.waitForFunction(() => DATA.poll > 20000);
+  await p.waitForFunction(() => DATA.poll > 30000);
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });

@@ -690,7 +690,7 @@ function dashScreen() {
     if (screen === 'dash') { const y = scrollY; draw(); scrollTo(0, y); }
   }
   draw(); load();
-  render.poll = setInterval(() => { if (!document.hidden) load(); }, 20000);
+  render.poll = setInterval(() => { if (!document.hidden) load(); }, 30000);
   render.tick = setInterval(() => { if (!document.hidden) draw(); }, 60000);
   dashScreen.load = load;
 }
