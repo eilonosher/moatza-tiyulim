@@ -77,6 +77,8 @@ function readConfig(sync) {
       c = mergeOfficer(cached, c);
       // a link from an alert carries no Firebase keys: keep the ones this phone already has for the same gan and project
       if (cached && c.id === cached.id && c.cid === cached.cid && JSON.stringify(c.fb) === JSON.stringify(cached.fb)) c = { ...c, mk: c.mk || cached.mk, tk: c.tk || cached.tk };
+      // an alert link opened on a phone that never had this gan's keys cannot report or read trips: don't save it as setup
+      if (c.m === 'fb' && !c.tk && !c.mk) { badLink = true; return cached; }
       LS.set('cfg', c); return c;
     }
   }
