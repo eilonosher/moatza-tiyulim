@@ -75,8 +75,8 @@ function readConfig(sync) {
     // an older link (e.g. the one an installed app was saved with) must not replace newer settings
     else if (!cached || c.u >= cached.u || (c.id && c.id !== cached.id)) {
       c = mergeOfficer(cached, c);
-      // the manager opening her teachers' link (e.g. from an alert) keeps her manager key
-      if (cached && c.id === cached.id && c.cid === cached.cid && cached.mk && !c.mk) c = { ...c, mk: cached.mk };
+      // a link from an alert carries no Firebase keys: keep the ones this phone already has for the same gan and project
+      if (cached && c.id === cached.id && c.cid === cached.cid && JSON.stringify(c.fb) === JSON.stringify(cached.fb)) c = { ...c, mk: c.mk || cached.mk, tk: c.tk || cached.tk };
       LS.set('cfg', c); return c;
     }
   }

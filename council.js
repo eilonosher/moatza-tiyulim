@@ -37,6 +37,8 @@ function mergeOfficer(cached, c) {
 }
 // teachers get the link without the manager key
 const teacherCfg = c => { const { mk, ...rest } = c; return rest; };
+// links inside alerts pass through the relay: no Firebase keys, the phone that opens them already has its own
+const alertCfg = c => { const { mk, tk, ...rest } = c; return rest; };
 
 // ---------- the officer's own settings: on this phone, and in his private backup link (#k=) ----------
 function cleanCouncil(c) {
@@ -135,7 +137,7 @@ const sidOf = (id, who) => (id + '-' + who).replace(/[^A-Za-z0-9_-]/g, '').slice
 function tripAlerts(ev) {
   if (!cfg) return;
   const grace = (cfg.gr ?? GRACE_DEF) * 60000, gan = cfg.gan || 'הגן', tt = topicOk(store.get('tt'));
-  const ganUrl = linkFor(teacherCfg(cfg)), dashUrl = linkFor(teacherCfg(cfg)) + '&dash', offUrl = appBase() + '#officer';
+  const ganUrl = linkFor(alertCfg(cfg)), dashUrl = linkFor(alertCfg(cfg)) + '&dash', offUrl = appBase() + '#officer';
   const targets = [
     tt && { tp: tt, who: 't', at: ev.r, click: ganUrl },
     cfg.mt && { tp: cfg.mt, who: 'm', at: ev.r + grace, click: dashUrl },
