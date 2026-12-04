@@ -399,7 +399,7 @@ function lateBoard() {
       <div class="gw">${I.alert}${kind === 'late' ? `<b>מאחרת ${dur(now - x.t.r)}</b><span>${x.t.kids ?? '?'} ילדים · הייתה אמורה לחזור ב-${hhmm(x.t.r)}</span>` : `<b>חזרו ${x.t.back} מתוך ${x.t.kids}</b><span>דווח ב-${hhmm(x.t.at)}</span>`}</div></article>`;
     app.innerHTML = `<div class="db">${offHead('איחורים וחוסרים', liveChip())}
       <section class="bs ${!live.st ? 'wait' : late.length || miss.length ? 'red' : 'green'}"><span class="bi2">${late.length || miss.length ? I.alert : I.check}</span>
-        <h1>${!live.st ? 'טוען…' : late.length || miss.length ? `${late.length} איחורים · ${miss.length} חוסרים` : 'אין איחורים ואין חוסרים'}</h1><p>${late.length || miss.length ? 'הכי דחוף – למעלה' : 'כל הקבוצות שבחוץ עדיין בזמן'}</p></section>
+        <h1>${!live.st ? 'טוען…' : late.length || miss.length ? [late.length && (late.length === 1 ? 'קבוצה אחת מאחרת' : `${late.length} קבוצות מאחרות`), miss.length && (miss.length === 1 ? 'חוסר בילדים בקבוצה אחת' : `חוסר בילדים ב-${miss.length} קבוצות`)].filter(Boolean).join(' · ') : 'אין איחורים ואין חוסרים'}</h1><p>${late.length || miss.length ? 'הכי דחוף – למעלה' : 'כל הקבוצות שבחוץ עדיין בזמן'}</p></section>
       ${late.length ? `<h2 class="dh2">קבוצות מאחרות</h2>${late.map(x => item(x, 'late')).join('')}` : ''}
       ${miss.length ? `<h2 class="dh2">חזרו פחות ילדים</h2>${miss.map(x => item(x, 'miss')).join('')}` : ''}
       ${onlyNote()}${updLine()}</div>${tabBar()}`;

@@ -122,7 +122,7 @@ test('fewer children came back: immediate alert to manager and officer', async (
   assert.equal(n.dels().length, 2, 'the late alerts are still cancelled');
   // the officer sees it on the council board and the late board
   await o.evaluate(() => { ov = 'late'; render('officer'); });
-  await o.waitForFunction(() => /חוסרים/.test(document.querySelector('.bs h1')?.textContent || ''));
+  await o.waitForFunction(() => /חוסר בילדים/.test(document.querySelector('.bs h1')?.textContent || ''));
   assert.match(await o.locator('.db').innerText(), /חזרו 9 מתוך 10/);
   await close(o, m, t);
 });

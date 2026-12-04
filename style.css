@@ -233,7 +233,7 @@ input[type=time]::-webkit-calendar-picker-indicator{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 body[data-screen=officer] #app{padding-bottom:86px}
 .dbt.off{background:linear-gradient(135deg,#1e3a8a,#4338ca);color:#fff;border-radius:0 0 22px 22px;padding:16px 18px;margin:-1px -1px 12px}
-.dbt.off small{color:#dbe4ff}.dbt.off .live{background:rgba(255,255,255,.16);color:#fff}
+.dbt.off small{color:#dbe4ff}.dbt.off .live{background:rgba(255,255,255,.16);color:#fff;padding:6px 11px;border-radius:999px}.dbt.off .live i{background:#6ee7b7}
 .cnt{background:#fff;color:#1e3a8a;font-weight:800;border-radius:99px;padding:4px 12px}
 .tabs{position:fixed;bottom:0;inset-inline:0;max-width:480px;margin:0 auto;display:flex;background:#fff;border-top:1px solid #e5e7eb;box-shadow:0 -6px 20px rgba(30,41,59,.08);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{flex:1;min-height:62px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:inherit;font-size:13px;font-weight:700;color:#475569;cursor:pointer}
@@ -263,8 +263,8 @@ body[data-screen=officer] #app{padding-bottom:86px}
 .card.mini .gh{display:flex;align-items:center;justify-content:space-between}
 .backl{margin:4px 0 8px}.fine.big{font-size:17px;text-align:center;padding:16px}
 .facts{margin:6px 0 0;padding-inline-start:20px;line-height:1.9}
-.bars .bar{display:grid;grid-template-columns:7.5em 1fr auto;gap:8px;align-items:center;margin:6px 0}
+.bars .bar{display:grid;grid-template-columns:6.5em 1fr 1.6em 5.2em;gap:8px;align-items:center;margin:8px 0}
 .bars .bn{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars .bt{height:14px;background:#e0e7ff;border-radius:99px;overflow:hidden}
-.bars .bt i{display:block;height:100%;background:linear-gradient(90deg,#6366f1,#1d4ed8);border-radius:99px}.bars .chip{grid-column:2/4;justify-self:start}
+.bars .bt i{display:block;height:100%;background:linear-gradient(90deg,#6366f1,#1d4ed8);border-radius:99px}.bars .chip{justify-self:start;font-size:12px;padding:3px 8px;white-space:nowrap}
 .tdet summary{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:44px}.tdet summary svg{width:22px;height:22px;color:#b91c1c}
 .dashlink .chi.r,.chi.r{background:#fee2e2;color:#b91c1c}

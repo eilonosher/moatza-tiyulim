@@ -124,8 +124,8 @@ test('council board: totals, one row per gan, late gan first and red, missing ch
   await p.click('#toAll'); await p.waitForSelector('.grow');
   // late / missing board
   await p.click('[data-tab=late]');
-  await p.waitForFunction(() => /איחורים ·/.test(document.querySelector('.bs h1')?.textContent || ''));
-  assert.match(await p.locator('.bs h1').innerText(), /1 איחורים · 1 חוסרים/);
+  await p.waitForFunction(() => /מאחרת/.test(document.querySelector('.bs h1')?.textContent || ''));
+  assert.match(await p.locator('.bs h1').innerText(), /^קבוצה אחת מאחרת · חוסר בילדים בקבוצה אחת$/);
   assert.match(await p.locator('.db').innerText(), /חזרו 14 מתוך 15/);
   assert.deepEqual(p.errors, []);
   await p.context().close();
