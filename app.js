@@ -47,7 +47,7 @@ function cleanConfig(c) {
   const teachers = [...new Set((Array.isArray(c.teachers) ? c.teachers : []).map(cleanName).filter(Boolean))];
   if (!gan && !teachers.length) return null;
   const remind = Math.round(+c.remind);
-  return { gan, phone: typeof c.phone === 'string' || typeof c.phone === 'number' ? String(c.phone).trim() : '', remind: remind >= 5 && remind <= 1440 ? remind : 120, teachers, ch: c.ch === 'sms' ? 'sms' : '', t: typeof c.t === 'string' && /^[A-Za-z0-9_-]{20,64}$/.test(c.t) ? c.t : '', u: +c.u || 0, p: typeof c.p === 'string' && /^[0-9a-f]{64}$/.test(c.p) ? c.p : '' };
+  return { ...ganExtra(c), gan, phone: typeof c.phone === 'string' || typeof c.phone === 'number' ? String(c.phone).trim() : '', remind: remind >= 5 && remind <= 1440 ? remind : 120, teachers, ch: c.ch === 'sms' ? 'sms' : '', t: typeof c.t === 'string' && /^[A-Za-z0-9_-]{20,64}$/.test(c.t) ? c.t : '', u: +c.u || 0, p: typeof c.p === 'string' && /^[0-9a-f]{64}$/.test(c.p) ? c.p : '' };
 }
 
 // ---------- manager code: only its hash is kept (in the app for the default code, in the link once she changes it) ----------
@@ -71,7 +71,7 @@ function readConfig() {
     try { c = cleanConfig(b64d(raw)); } catch { /* bad link */ }
     if (!c) badLink = true;
     // an older link (e.g. the one an installed app was saved with) must not replace newer settings
-    else if (!cached || c.u >= cached.u) { LS.set('cfg', c); return c; }
+    else if (!cached || c.u >= cached.u) { c = mergeOfficer(cached, c); LS.set('cfg', c); return c; }
   }
   return cached;
 }
@@ -125,8 +125,8 @@ const tripId = t => String(t.start) + '-' + [...String(t.by || '')].reduce((a, c
 function report(k, t, extra = {}) {
   if (!cfg?.t) return;
   const ev = { v: 1, k, id: tripId(t), by: t.by || me() || '', dest: t.dest, kids: t.kids, staff: t.staff, start: t.start, eta: t.eta || null, r: remindAt(t), at: Date.now(), ...extra };
-  LS.set('outbox', [...(LS.get('outbox') || []), { tp: cfg.t, g: cfg.gan, ev }].slice(-30));
-  flush();
+  if (cfg.m !== 'fb') { LS.set('outbox', [...(LS.get('outbox') || []), { tp: cfg.t, g: cfg.gan, ev }].slice(-30)); flush(); }
+  tripAlerts(ev); fbReport(ev);
 }
 const RECHECK = 15000;
 async function flush() {
@@ -223,7 +223,7 @@ const hero = ({ theme = 'sky', kind = 'home', sub, user, body = '' }) => `
   <header class="hero ${theme}" id="hero">
     <div class="bar">
       <div class="logo">${I.bus}</div>
-      <div class="bt"><b>${esc(cfg?.gan || 'יוצאים לטיול')}</b><span>${esc(sub || 'דיווח יציאה וחזרה מטיול')}</span></div>
+      <div class="bt"><b>${esc((screen === 'officer' ? council?.k : cfg?.gan) || 'יוצאים לטיול')}</b><span>${esc(sub || 'דיווח יציאה וחזרה מטיול')}</span></div>
       ${user ? avatar(user, 'sm') : ''}
     </div>
     <div class="htext">${body}</div>
@@ -245,6 +245,8 @@ const inp = (icon, html) => `<label class="inp"><span class="ii">${icon}</span>$
 // ---------- screens ----------
 let screen = null;
 function route() {
+  if (officerArea()) return 'officer';
+  if (!cfg && !wantsSetup()) return 'welcome';
   if (wantsSetup() || !cfg) return 'setup';
   if (wantsDash()) return 'dash';
   if (getTrip()) return 'trip';
@@ -272,15 +274,16 @@ function render(force) {
   clearInterval(render.tick); clearInterval(render.poll);
   document.querySelector('.sheet')?.remove();
   screen = force || route();
-  if (screen !== 'setup') keepLink();
+  if (!['setup', 'officer', 'welcome'].includes(screen)) keepLink();
   iosManifest();
   document.body.dataset.screen = screen;
-  ({ setup: setupScreen, pick: pickScreen, home: homeScreen, trip: tripScreen, done: doneScreen, dash: dashScreen })[screen]();
+  ({ officer: officerScreen, welcome: welcomeScreen, setup: setupScreen, pick: pickScreen, home: homeScreen, trip: tripScreen, done: doneScreen, dash: dashScreen })[screen]();
+  if (screen === 'home') teacherAlertCard();
   window.scrollTo(0, 0);
 }
 
 const REMIND = [[60, 'שעה'], [90, 'שעה וחצי'], [120, 'שעתיים'], [180, '3 שעות'], [240, '4 שעות']];
-const dashOk = () => session.get() || LS.get('dashKey') === (cfg?.p || DEFAULT_PIN);
+const dashOk = () => session.get() || [cfg?.p || DEFAULT_PIN, cfg?.kp].includes(LS.get('dashKey'));
 function lockScreen(pasteCard, target = 'setup') {
   app.innerHTML = `
     ${hero({ kind: 'setup', sub: target === 'dash' ? 'לוח מנהלת' : 'הגדרות המעון', body: `<h1>כניסת מנהלת</h1><p>${target === 'dash' ? 'הלוח' : 'ההגדרות'} פתוחים רק למי שיש לה את קוד המנהלת.</p>` })}
@@ -297,7 +300,7 @@ function lockScreen(pasteCard, target = 'setup') {
     const v = $('#pin').value.trim();
     if (!v) return toast('מה הקוד?');
     let h = ''; try { h = await pinHash(v); } catch { return toast('הדפדפן הזה לא תומך בבדיקת הקוד'); }
-    if (h !== (cfg?.p || DEFAULT_PIN)) { $('#pin').value = ''; return toast('הקוד לא נכון'); }
+    if (h !== (cfg?.p || DEFAULT_PIN) && h !== cfg?.kp) { $('#pin').value = ''; return toast('הקוד לא נכון'); }
     session.set(); LS.set('dashKey', h); render(target);
   };
   $('#unlock').onclick = go;
@@ -392,12 +395,12 @@ function setupScreen() {
     addNames();
     const np = $('#newPin').value.trim();
     if (np && !/^\d{4,12}$/.test(np)) return toast('הקוד צריך להיות 4 עד 12 ספרות');
-    const nc = { gan: $('#gan').value.trim(), phone: $('#phone').value.trim(), remind, teachers: [...list], ch, t: c.t || newTopic(), u: Date.now(), p: c.p || '' };
+    const nc = { ...ganExtra(c), o: 0, gan: $('#gan').value.trim(), phone: $('#phone').value.trim(), remind, teachers: [...list], ch, t: c.t || newTopic(), u: Date.now(), p: c.p || '' };
     if (!nc.gan) return toast('חסר שם המעון');
     if (nc.phone && !phoneOk(normPhone(nc.phone))) return toast('מספר הטלפון לא תקין');
-    if (np) { try { nc.p = await pinHash(np); } catch { return toast('הדפדפן הזה לא תומך בשינוי הקוד'); } $('#newPin').value = ''; toast('הקוד החדש נשמר'); }
+    if (np) { try { nc.p = await pinHash(np); nc.pm = 1; } catch { return toast('הדפדפן הזה לא תומך בשינוי הקוד'); } $('#newPin').value = ''; toast('הקוד החדש נשמר'); }
     cfg = nc; badLink = false; LS.set('cfg', nc); LS.set('extraTeachers', []);
-    const link = linkFor(nc);
+    const link = linkFor(teacherCfg(nc));
     $('#out').innerHTML = `
       <section class="card ready">
         <div class="ok-ic">${I.check}</div>
@@ -665,24 +668,24 @@ function dashScreen() {
         <button class="dbr" id="refresh" aria-label="רענון">${I.refresh}</button></header>
       ${!cfg.t ? `<section class="gc late"><div class="gw">${I.alert}<b>הלוח עוד לא מחובר</b><span>בהגדרות לוחצים "יצירת קישור לגננות" ושולחים לגננות את הקישור החדש</span></div><button class="btn soft" id="toSetup">${I.gear}להגדרות</button></section>` : ''}
       <section class="bs ${theme}"><span class="bi2">${late.length ? I.alert : out.length ? I.bus : I.check}</span><h1>${title}</h1><p>${sub}</p></section>
-      <div class="only">${I.hist}<span>מוצגות רק <b>${KEEP_H} השעות האחרונות</b>. אין היסטוריה.</span></div>
+      ${cfg.m === 'fb' ? `<div class="only">${I.hist}<span>מוצגות כאן ${KEEP_H} השעות האחרונות. ההיסטוריה נשמרת אצל הקב"ט.</span></div>` : `<div class="only">${I.hist}<span>מוצגות רק <b>${KEEP_H} השעות האחרונות</b>. אין היסטוריה.</span></div>`}
       ${out.length ? `<h2 class="dh2">בטיול עכשיו</h2>${out.map(card).join('')}` : ''}
       ${back.length ? `<h2 class="dh2">חזרו</h2><section class="rl">${back.map(row).join('')}</section>` : ''}
       <p class="fine">כל דיווח נמחק לבד אחרי ${KEEP_H} שעות. קבוצה שיצאה לפני יותר מ-${KEEP_H} שעות לא תופיע כאן, ואז בודקים בהודעות.</p>
+      ${cfg.mt ? subscribeCard(cfg.mt, 'ערוץ המנהלת – רק הגן שלך') : ''}
       <footer class="dbf"><span id="upd"></span><button class="link" id="leave">חזרה לאפליקציה</button></footer>
     </div>`;
     $('#refresh').onclick = () => { $('#refresh').classList.add('go'); load(); };
     $('#leave').onclick = () => { history.replaceState(null, '', location.pathname + '#c=' + b64e(cfg)); render(); };
     if ($('#toSetup')) $('#toSetup').onclick = () => render('setup');
+    bindSubscribe();
     upd();
   };
   const upd = () => { const u = $('#upd'); if (u) u.textContent = err ? 'אין חיבור. מנסה שוב' : last ? `עודכן ב-${hhmm(last)}` : ''; };
   async function load() {
     if (!cfg.t) { st = { out: [], back: [] }; return draw(); }
     try {
-      const r = await fetch(NTFY + cfg.t + '/json?poll=1&since=' + KEEP_H + 'h', { cache: 'no-store' });
-      if (!r.ok) throw 0;
-      st = boardState((await r.text()).split('\n').filter(Boolean)); err = false; last = Date.now();
+      st = (await DATA.states([{ id: cfg.id || 'g', t: cfg.t }], cfg)).get(cfg.id || 'g'); err = false; last = Date.now();
     } catch { err = true; }
     if (screen === 'dash') { const y = scrollY; draw(); scrollTo(0, y); }
   }
@@ -692,13 +695,14 @@ function dashScreen() {
   dashScreen.load = load;
 }
 
-window.addEventListener('hashchange', () => { cfg = readConfig(); if (badLink && cfg) toast('הקישור לא שלם. נשארות ההגדרות הקודמות'); render(); });
+window.addEventListener('hashchange', () => { cfg = readConfig(); council = readCouncil(); if (badLink && cfg) toast('הקישור לא שלם. נשארות ההגדרות הקודמות'); render(); });
 // another tab, or coming back from WhatsApp / the background: show what is really saved now
-const resync = () => { if (screen === 'setup' && !wantsSetup() && cfg) return; const c = readConfig(); if (c) cfg = c; if (route() !== screen) render(); };
-window.addEventListener('storage', e => { if (!e.key || ['trip', 'me', 'cfg', 'showDone', 'extraTeachers'].includes(e.key)) resync(); });
+const resync = () => { if (screen === 'setup' && !wantsSetup() && cfg) return; if (screen === 'officer') { council = readCouncil(); return; } const c = readConfig(); if (c) cfg = c; if (route() !== screen) render(); };
+window.addEventListener('storage', e => { if (!e.key || ['trip', 'me', 'cfg', 'showDone', 'extraTeachers', 'council'].includes(e.key)) resync(); });
 window.addEventListener('pageshow', e => { if (e.persisted) resync(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { resync(); flush(); if (screen === 'dash') dashScreen.load?.(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (badLink && cfg) setTimeout(() => toast('הקישור לא שלם. נשארות ההגדרות הקודמות'), 300);
+councilBoot();
 render();
 flush();
