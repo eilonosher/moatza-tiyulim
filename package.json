@@ -1,0 +1,17 @@
+{
+  "name": "moatza-tiyulim",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/offline/",
+    "test:live": "node --test --test-concurrency=1 tests/live/",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-moatza \"node --test --test-concurrency=1 tests/rules/\"",
+    "test:fb": "firebase emulators:exec --only auth,firestore --project demo-moatza \"node --test --test-concurrency=1 tests/firebase/\"",
+    "test:relay": "node --test --test-concurrency=1 tests/relay/"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.0",
+    "@firebase/rules-unit-testing": "3.0.4",
+    "firebase": "10.12.2",
+    "playwright-core": "1.47.2"
+  }
+}

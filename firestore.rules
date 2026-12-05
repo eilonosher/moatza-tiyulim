@@ -1,0 +1,156 @@
+rules_version = '2';
+
+// moatza-tiyulim: one council (קב"ט officer) -> many gans -> trips.
+// Every user is signed in anonymously; roles come from secret keys in links.
+// See docs/FIRESTORE.md.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+
+    function councilDoc(cid) { return /databases/$(database)/documents/councils/$(cid); }
+    function memberDoc(cid) { return /databases/$(database)/documents/councils/$(cid)/members/$(me()); }
+    function keysDoc(cid, gid) { return /databases/$(database)/documents/councils/$(cid)/gans/$(gid)/keys/k; }
+
+    // the officer's first device, or another device of his that joined with the officer key (backup link / iPhone home screen)
+    function isOfficer(cid) {
+      return signedIn() && exists(councilDoc(cid))
+        && (get(councilDoc(cid)).data.officer == me()
+            || exists(/databases/$(database)/documents/councils/$(cid)/officers/$(me())));
+    }
+    function isMemberOf(cid, gid) {
+      return signedIn() && exists(memberDoc(cid)) && get(memberDoc(cid)).data.gan == gid;
+    }
+    function isManagerOf(cid, gid) {
+      return isMemberOf(cid, gid) && get(memberDoc(cid)).data.role == 'manager';
+    }
+
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function num(v, min, max) { return v is int && v >= min && v <= max; }
+    // epoch milliseconds, 2020-01-01 .. 2100-01-01
+    function ms(v) { return num(v, 1577836800000, 4102444800000); }
+    function id(v) { return v is string && v.matches('^[A-Za-z0-9_-]{1,64}$'); }
+
+    // ---------- councils ----------
+    function validCouncil(d) {
+      return d.keys().hasOnly(['name', 'officer', 'phone', 'grace', 'createdAt'])
+        && d.keys().hasAll(['name', 'officer', 'phone', 'grace', 'createdAt'])
+        && str(d.name, 1, 60) && d.officer is string && str(d.phone, 0, 20)
+        && num(d.grace, 0, 240) && ms(d.createdAt);
+    }
+
+    match /councils/{cid} {
+      allow get: if isOfficer(cid);
+      allow list: if signedIn() && resource.data.officer == me();
+      allow create: if signedIn() && id(cid) && validCouncil(request.resource.data)
+        && request.resource.data.officer == me();
+      allow update: if isOfficer(cid)
+        && request.resource.data.officer == resource.data.officer
+        && validCouncil(request.resource.data);
+      allow delete: if false;
+
+      // ---------- officer key (secret, in the officer's private link only) ----------
+      match /okeys/{kid} {
+        allow read: if kid == 'k' && isOfficer(cid);
+        allow create, update: if kid == 'k' && isOfficer(cid)
+          && request.resource.data.keys().hasOnly(['ok']) && request.resource.data.keys().hasAll(['ok'])
+          && str(request.resource.data.ok, 20, 200);
+        allow delete: if false;
+      }
+      // ---------- more devices of the officer ----------
+      match /officers/{uid} {
+        allow get: if signedIn() && (uid == me() || isOfficer(cid));
+        allow list: if isOfficer(cid);
+        allow create: if signedIn() && uid == me()
+          && request.resource.data.keys().hasOnly(['key']) && request.resource.data.keys().hasAll(['key'])
+          && str(request.resource.data.key, 20, 200)
+          && exists(/databases/$(database)/documents/councils/$(cid)/okeys/k)
+          && request.resource.data.key == get(/databases/$(database)/documents/councils/$(cid)/okeys/k).data.ok;
+        allow update: if false;
+        allow delete: if isOfficer(cid);
+      }
+
+      // ---------- members ----------
+      match /members/{uid} {
+        function validMember(d) {
+          return d.keys().hasOnly(['role', 'gan', 'key']) && d.keys().hasAll(['role', 'gan', 'key'])
+            && id(d.gan) && str(d.key, 20, 200) && exists(keysDoc(cid, d.gan))
+            && (
+              (d.role == 'manager' && d.key == get(keysDoc(cid, d.gan)).data.mk)
+              || (d.role == 'teacher' && (d.key == get(keysDoc(cid, d.gan)).data.tk
+                                          || d.key == get(keysDoc(cid, d.gan)).data.mk))
+            );
+        }
+        allow get: if signedIn() && (uid == me() || isOfficer(cid));
+        allow list: if isOfficer(cid);
+        allow create: if signedIn() && uid == me() && validMember(request.resource.data);
+        allow update: if false;
+        allow delete: if signedIn() && (uid == me() || isOfficer(cid));
+      }
+
+      // ---------- gans ----------
+      match /gans/{gid} {
+        function validGan(d) {
+          return d.keys().hasOnly(['name', 'mgr', 'phone', 'createdAt', 'active'])
+            && d.keys().hasAll(['name', 'mgr', 'phone', 'createdAt', 'active'])
+            && str(d.name, 1, 60) && str(d.mgr, 0, 40) && str(d.phone, 0, 20)
+            && ms(d.createdAt) && d.active is bool;
+        }
+        allow get: if isOfficer(cid) || isMemberOf(cid, gid);
+        allow list: if isOfficer(cid);
+        allow create, update: if id(gid) && isOfficer(cid) && validGan(request.resource.data);
+        allow delete: if isOfficer(cid);
+
+        // ---------- keys (secret; only the officer reads them) ----------
+        match /keys/{kid} {
+          function validKeys(d) {
+            return d.keys().hasOnly(['mk', 'tk']) && d.keys().hasAll(['mk', 'tk'])
+              && str(d.mk, 20, 200) && str(d.tk, 20, 200) && d.mk != d.tk;
+          }
+          allow read: if kid == 'k' && isOfficer(cid);
+          allow create, update: if kid == 'k' && isOfficer(cid) && validKeys(request.resource.data);
+          allow delete: if false;
+        }
+
+        // ---------- trips ----------
+        match /trips/{tid} {
+          function validTrip(d) {
+            return d.keys().hasOnly(['by', 'dest', 'kids', 'staff', 'start', 'eta', 'r', 'status',
+                                     'back', 'at', 'month', 'uid', 'late'])
+              && d.keys().hasAll(['by', 'dest', 'kids', 'staff', 'start', 'eta', 'r', 'status',
+                                  'back', 'at', 'month', 'uid', 'late'])
+              && str(d.by, 1, 40) && str(d.dest, 0, 60)
+              && num(d.kids, 0, 500) && num(d.staff, 0, 100)
+              && ms(d.start) && (d.eta == null || ms(d.eta)) && ms(d.r) && ms(d.at)
+              && d.status in ['out', 'back', 'cancel']
+              && (d.back == null || num(d.back, 0, 500))
+              && d.month is string && d.month.matches('^20[0-9]{2}-[01][0-9]$')
+              && d.uid is string && d.late is bool;
+          }
+          function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+          function validTransition() {
+            let o = resource.data;
+            let n = request.resource.data;
+            return (o.status == 'out' && n.status == 'out' && n.back == null
+                    && changed().hasOnly(['eta', 'kids', 'staff', 'dest', 'r', 'late', 'at']))
+              || (o.status == 'out' && n.status == 'back' && n.back != null
+                    && changed().hasOnly(['status', 'back', 'at', 'late']))
+              || (o.status == 'out' && n.status == 'cancel' && n.back == null
+                    && changed().hasOnly(['status', 'at', 'late']))
+              || (o.status in ['back', 'cancel'] && changed().hasOnly(['late', 'at']));
+          }
+          allow read: if isOfficer(cid) || isMemberOf(cid, gid);
+          allow create: if isMemberOf(cid, gid) && id(tid)
+            && validTrip(request.resource.data)
+            && request.resource.data.uid == me()
+            && request.resource.data.status == 'out' && request.resource.data.back == null;
+          allow update: if isMemberOf(cid, gid)
+            && (resource.data.uid == me() || isManagerOf(cid, gid))
+            && validTrip(request.resource.data) && validTransition();
+          allow delete: if isOfficer(cid);
+        }
+      }
+    }
+  }
+}
